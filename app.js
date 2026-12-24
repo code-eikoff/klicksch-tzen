@@ -11,7 +11,7 @@ function full(n){return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g,".")}
 ["#fff","#ffe11a","#2ee6f2","#4be36a","#ff7ad1","#ff8a5c","#0b1a86"].forEach(function(c){Array.prototype.forEach.call(document.querySelectorAll(".bars"),function(b){var i=document.createElement("i");i.style.background=c;b.appendChild(i)})});
 // Als Datei (file:, content:) oder in einer Vorschau geöffnet: YouTube verweigert mit Fehler 153
 var isLocal=!/^https?:$/.test(location.protocol)||window.origin==="null";
-if(isLocal){show("local",true);show("go",false)}
+if(isLocal){show("local",true);show("go",false);show("modes",false)}
 
 // ---------- Videos ----------
 // videos.json schreibt GitHub zweimal täglich (scripts/videos.mjs), der API-Schlüssel bleibt dort
@@ -44,7 +44,7 @@ function draw(){
  return v;
 }
 // ---------- Player ----------
-var yt=null,ytReady=null,watch=0,fails=0,phase="setup",cur=null,raf=0;
+var yt=null,ytReady=null,watch=0,fails=0,phase="setup",cur=null,raf=0,tv=false,playing=false,shownAt=0;
 function loadYT(){
  if(!ytReady)ytReady=new Promise(function(ok,no){
   window.onYouTubeIframeAPIReady=ok;
@@ -63,7 +63,7 @@ function playVideo(id){
  $("tv").textContent="";$("tv").appendChild(f);
  yt=new YT.Player("yt",{events:{
   onReady:function(e){e.target.playVideo()},
-  onStateChange:function(e){if(e.data===1){clearTimeout(watch);show("play",false);fails=0}},
+  onStateChange:function(e){playing=e.data===1||e.data===3;if(e.data===1){clearTimeout(watch);show("play",false);fails=0}sync()},
   onError:function(e){
    if(e.data===153){quit("YouTube meldet Fehler 153: Dein Browser schickt die Webadresse nicht mit. Öffne die App direkt über ihre https-Adresse und schalte Brave Shields für diese Seite testweise aus.");return}
    if(phase!=="play")return;
@@ -75,24 +75,24 @@ function playVideo(id){
 // ---------- Ablauf ----------
 function start(){
  if(isLocal)return;
- fails=0;$("msg").textContent="";
+ fails=0;$("msg").textContent=$("pmsg").textContent="";
  var h=document.documentElement; // am Handy Vollbild, damit keine Browserleiste mitgespiegelt wird
  if(navigator.maxTouchPoints&&Math.min(screen.width,screen.height)<700&&h.requestFullscreen){var p=h.requestFullscreen();if(p&&p.catch)p.catch(function(){})}
  newVideo();
 }
 function newVideo(){
- phase="load";cancelAnimationFrame(raf);clearTimeout(watch);show("setup",false);show("load",true);
+ phase="load";cancelAnimationFrame(raf);clearTimeout(watch);show("setup",false);show("pair",false);show("load",true);sync();
  Promise.all([ensure(),loadYT()]).then(function(){
   if(phase!=="load")return;
   cur=draw();phase="play";
   $("vt").textContent=cur.t;$("meta").textContent=demo?"Probelauf":[cur.c,cur.y&&"hochgeladen "+cur.y].filter(Boolean).join(" · ");
   show("meta",true);show("num",false);show("next",false);show("show",true);show("skip",true);
-  show("game",true);show("load",false);playVideo(cur.id);$("show").focus();
+  show("game",true);show("load",false);playVideo(cur.id);$("show").focus();sync();
  }).catch(function(e){quit(e.message==="yt"?"YouTube ist nicht erreichbar. Prüfe die Internetverbindung.":"Videos konnten nicht geladen werden. Prüfe die Internetverbindung.")});
 }
 function reveal(){
- if(phase!=="play")return;phase="shown";
- show("show",false);show("skip",false);show("meta",false);show("next",true);show("num",true);$("next").focus();
+ if(phase!=="play")return;phase="shown";shownAt=Date.now();
+ show("show",false);show("skip",false);show("meta",false);show("next",true);show("num",true);$("next").focus();sync();setTimeout(sync,1600);
  var t0=null,box=$("num"),still=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
  function put(n){box.textContent=(demo?"ca. ":"")+full(n);var s=document.createElement("small");s.textContent="Aufrufe";box.appendChild(s)}
  function tick(t){
@@ -102,28 +102,152 @@ function reveal(){
  put(1);raf=requestAnimationFrame(tick);
 }
 function quit(msg){
- phase="setup";cancelAnimationFrame(raf);clearTimeout(watch);
- yt=null;$("tv").textContent="";show("game",false);show("load",false);show("setup",true);
- $("msg").textContent=msg||"";$("go").focus();
+ phase=tv?"pair":"setup";cancelAnimationFrame(raf);clearTimeout(watch);
+ yt=null;playing=false;$("tv").textContent="";show("game",false);show("load",false);show("setup",!tv);show("pair",tv);
+ $(tv?"pmsg":"msg").textContent=msg||"";$(tv?"pgo":"go").focus();sync();
 }
+function toggle(){if(!yt||!yt.playVideo)return;if(playing)yt.pauseVideo();else yt.playVideo()}
+
 $("go").onclick=start;$("show").onclick=reveal;$("next").onclick=newVideo;$("skip").onclick=newVideo;
 $("play").onclick=function(){if(yt&&yt.playVideo)yt.playVideo()};
 
 // Fernbedienung/Tastatur: Pfeile wechseln den Knopf, OK drückt, Zurück führt zum Start
 var backAt=0;
-function back(){if(Date.now()-backAt<400)return;backAt=Date.now();if(phase!=="setup")quit()}
+function back(){if(Date.now()-backAt<400)return;backAt=Date.now();if(phase==="pair")leaveTV();else if(phase!=="setup")quit()}
 document.addEventListener("keydown",function(e){
  var k=e.keyCode,a=document.activeElement;
  if(k===461||k===10009||k===27){if(phase!=="setup"){e.preventDefault();back()}return}
+ if((k===415||k===19||k===179||k===10252)&&(phase==="play"||phase==="shown")){toggle();return}
  if(k===13&&e.repeat){e.preventDefault();return}
  if(k<37||k>40||(a.tagName==="INPUT"&&k%2))return;
  var all=Array.prototype.filter.call(document.querySelectorAll("button,input"),function(b){return b.offsetParent!==null});
  if(!all.length)return;e.preventDefault();
  var i=all.indexOf(a)+(k<39?-1:1);all[Math.max(0,Math.min(all.length-1,i))].focus();
 });
-if(window.history&&history.pushState&&!isLocal){
+
+// ---------- Verbindung Fernseher <-> Handy ----------
+// Läuft über öffentliche MQTT-Vermittler (kostenlos, ohne Konto). Übertragen werden nur Knopfdrücke, Titel und Aufrufzahl.
+var BROKERS=window.KS_BROKERS||["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"]; // 1. Zeichen des Codes: A oder B
+function utf8(s){return unescape(encodeURIComponent(s)).split("").map(function(c){return c.charCodeAt(0)})}
+function str(s){var b=utf8(s);return[b.length>>8,b.length&255].concat(b)}
+function packet(type,body){var n=body.length,l=[];do{var d=n%128;n=Math.floor(n/128);l.push(n?d|128:d)}while(n);return new Uint8Array([type].concat(l,body))}
+function connect(url,sub,onOpen,onMsg,onClose){
+ var ws,ok=false,dead=false,buf=[],last=Date.now(),timer;
+ function end(){if(dead)return;dead=true;clearInterval(timer);try{ws.close()}catch(e){}onClose(ok)}
+ try{ws=new WebSocket(url,"mqtt")}catch(e){setTimeout(end,0);return{send:function(){},close:function(){dead=true}}}
+ ws.binaryType="arraybuffer";
+ ws.onopen=function(){ws.send(packet(16,str("MQTT").concat([4,2,0,60],str("ks"+Math.random().toString(36).slice(2,14)))))};
+ ws.onclose=ws.onerror=end;
+ ws.onmessage=function(e){
+  last=Date.now();buf=buf.concat(Array.prototype.slice.call(new Uint8Array(e.data)));
+  while(buf.length>1){
+   var len=0,m=1,i=1,d;do{if(i>=buf.length)return;d=buf[i++];len+=(d&127)*m;m*=128}while(d&128);
+   if(buf.length<i+len)return;
+   var t=buf[0]>>4,b=buf.slice(i,i+len);buf=buf.slice(i+len);
+   if(t===2){if(b[1]){end();return}ws.send(packet(130,[0,1].concat(str(sub),[0])))}
+   else if(t===9){ok=true;onOpen()}
+   else if(t===3){var x=null;try{x=JSON.parse(decodeURIComponent(escape(String.fromCharCode.apply(null,b.slice(2+(b[0]<<8)+b[1])))))}catch(err){}if(x&&typeof x==="object")onMsg(x)}
+  }
+ };
+ timer=setInterval(function(){
+  var idle=Date.now()-last;
+  if(idle>(ok?45000:8000)){end();return}
+  if(ok&&ws.readyState===1&&idle>15000)ws.send(new Uint8Array([192,0]));
+ },4000);
+ return{send:function(topic,o){if(ok&&!dead&&ws.readyState===1)ws.send(packet(48,str(topic).concat(utf8(JSON.stringify(o)))))},close:function(){dead=true;clearInterval(timer);try{ws.close()}catch(e){}}};
+}
+function topic(c,to){return"klickschaetzer/"+c+"/"+to}
+
+// Fernseher
+var link=null,code="",phoneAt=0,ABC="CDEFHJKLMNPRTUVWXY3479";
+function sync(){
+ if(!link||!code)return;
+ link.send(topic(code,"fern"),{p:phase,t:cur&&(phase==="play"||phase==="shown")?String(cur.t).slice(0,200):"",
+  n:phase==="shown"&&Date.now()-shownAt>1500?cur.n:0,d:demo,r:playing,m:phase==="pair"?$("pmsg").textContent:""});
+}
+function pstat(){
+ if(!tv)return;
+ $("pstat").textContent=!code?"Verbindung wird aufgebaut …":Date.now()-phoneAt<25000?"✓ Handy verbunden":"Warte auf das Handy. Die TV-Fernbedienung geht auch ohne.";
+}
+setInterval(pstat,2000);
+function drawQR(){
+ var url=location.origin+location.pathname+"?r="+code;
+ function go(){var q=window.qrcode(0,"M");q.addData(url);q.make();$("qr").innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});show("qr",true)}
+ if(window.qrcode){go();return}
+ var s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";s.crossOrigin="anonymous";
+ s.integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";
+ s.onload=go;s.onerror=function(){show("qr",false)};document.head.appendChild(s);
+}
+function tvLink(n){
+ if(!tv)return;
+ var id=store("ks_code");
+ if(!/^[A-Z0-9]{5}$/.test(id||"")){id="";for(var i=0;i<5;i++)id+=pick(ABC);store("ks_code",id)}
+ var c="AB".charAt(n)+id;
+ link=connect(BROKERS[n],topic(c,"tv"),function(){
+  if(code!==c){code=c;$("code").textContent=c;drawQR()}pstat();sync();
+ },function(m){
+  phoneAt=Date.now();pstat();
+  if(m.c==="hi")sync();
+  else if(m.c==="start"){if(phase==="pair")start()}
+  else if(m.c==="show")reveal();
+  else if(m.c==="next"){if(phase==="shown")newVideo()}
+  else if(m.c==="skip"){if(phase==="play")newVideo()}
+  else if(m.c==="toggle"){if(phase==="play"||phase==="shown")toggle()}
+  else if(m.c==="quit"){if(phase!=="pair")quit()}
+ },function(was){
+  // Steht der Code schon auf dem Schirm, beim selben Vermittler bleiben, sonst den anderen versuchen
+  setTimeout(function(){tvLink(code||was?n:(n+1)%BROKERS.length)},1500);
+ });
+}
+function enterTV(){
+ if(isLocal)return;
+ tv=true;phase="pair";phoneAt=0;show("setup",false);show("pair",true);show("qr",!!code);$("pmsg").textContent="";pstat();$("pgo").focus();tvLink(code?"AB".indexOf(code.charAt(0)):0);
+}
+function leaveTV(){tv=false;if(link)link.close();link=null;quit()}
+$("tvgo").onclick=enterTV;$("pgo").onclick=start;$("pback").onclick=leaveTV;
+$("rgo").onclick=function(){location.search="?r="};
+
+// Handy als Fernbedienung
+function remote(c){
+ var bus=null,st=null,seen=0,tried=Date.now(),wait=0;
+ document.title="Fernbedienung – Klickschätzer";
+ show("setup",false);show("remote",true);
+ $("rnew").onclick=function(){location.search="?r="};
+ var valid=/^[AB][A-Z0-9]{5}$/.test(c);
+ if(!valid){
+  show("join",true);["rstat","rinfo","rmain"].forEach(function(i){show(i,false)});
+  Array.prototype.forEach.call(document.querySelectorAll("#remote .two"),function(d){d.hidden=true});
+  $("join").onsubmit=function(e){e.preventDefault();var v=$("rcode").value.replace(/\s/g,"").toUpperCase();if(/^[AB][A-Z0-9]{5}$/.test(v))location.search="?r="+v;else $("rcode").focus()};
+  $("rcode").focus();return;
+ }
+ function send(x){if(bus)bus.send(topic(c,"tv"),{c:x})}
+ function draw(){
+  var on=st&&Date.now()-seen<25000,p=on?st.p:"";
+  $("rstat").className=on?"":"bad";
+  $("rstat").textContent=on?"✓ Mit dem Fernseher verbunden":seen||Date.now()-tried>12000?"Fernseher nicht erreichbar. Ist dort die TV-Variante mit Code "+c+" offen?":"Verbinde mit "+c+" …";
+  $("rmain").textContent={play:"Aufrufe anzeigen",shown:"Nächstes Video",load:"Video wird gesucht …"}[p]||"Video starten";
+  $("rmain").disabled=!on||p==="load"||p==="setup"||wait>Date.now();
+  $("rskip").disabled=p!=="play";$("rplay").disabled=p!=="play"&&p!=="shown";$("rquit").disabled=!on||p==="pair"||p==="setup";
+  $("rplay").textContent=on&&st.r?"Pause":"Abspielen";
+  $("rt").textContent=on?st.m||st.t||"":"";$("rnum").textContent=p==="shown"&&st.n?(st.d?"ca. ":"")+full(st.n):"";
+ }
+ function open(){
+  if(bus)bus.close();
+  bus=connect(BROKERS["AB".indexOf(c.charAt(0))],topic(c,"fern"),function(){send("hi")},function(m){st=m;seen=Date.now();wait=0;draw()},function(){setTimeout(open,1500)});
+ }
+ function press(x){send(x);wait=Date.now()+1500;draw();setTimeout(draw,1600)} // gegen Doppeltippen
+ $("rmain").onclick=function(){if(st)press({play:"show",shown:"next"}[st.p]||"start")};
+ $("rskip").onclick=function(){press("skip")};$("rplay").onclick=function(){send("toggle")};$("rquit").onclick=function(){press("quit")};
+ setInterval(function(){if(!document.hidden)send("hi");draw()},8000);setTimeout(draw,12500);
+ document.addEventListener("visibilitychange",function(){if(!document.hidden){if(Date.now()-seen>20000)open();else send("hi")}});
+ draw();open();
+}
+
+var asRemote=!isLocal&&/[?&]r=([^&]*)/.exec(location.search);
+if(!asRemote&&window.history&&history.pushState&&!isLocal){
  history.pushState({k:1},"");
  window.addEventListener("popstate",function(){if(phase==="setup"){history.back();return}history.pushState({k:1},"");back()});
 }
-if(!isLocal){$("go").focus();load().catch(function(){})}
+if(asRemote)remote(decodeURIComponent(asRemote[1]).toUpperCase());
+else if(!isLocal){$("go").focus();load().catch(function(){})}
 })();
