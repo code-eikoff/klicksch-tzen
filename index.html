@@ -53,6 +53,26 @@ button:focus,input:focus{outline:.25rem solid #fff;outline-offset:.2rem}
  #info{flex:none;margin:0 0 1.4rem}#vt{white-space:normal}#num{font-size:2.9rem}#num small{display:block;margin:0}
  #btns{flex-direction:column-reverse;align-items:stretch}#btns button+button{margin:0 0 .8rem}
 }
+/* TV-Variante und Handy-Fernbedienung */
+#modes{margin-top:1.4rem;display:flex;flex-wrap:wrap}#modes button{margin:0 .8rem .8rem 0}
+#pair{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem}
+#qr{background:#fff;padding:1.2rem;border-radius:.4rem;width:26rem;height:26rem;margin-right:4rem;flex:none}
+#qr svg{display:block;width:100%;height:100%}
+#pair h1{font-size:3.2rem;margin-bottom:1.2rem}#pair p{font-size:1.4rem;max-width:26em}
+#code{font-weight:900;font-size:4rem!important;letter-spacing:.12em;line-height:1.2;color:var(--hot)}
+#pstat{font-weight:700;margin:1.2rem 0}#pmsg{color:var(--hot);font-weight:700}
+#pair button{font-size:1.4rem;margin:.6rem .8rem 0 0}
+#remote{min-height:100vh;max-width:34rem;margin:0 auto;padding:1.2rem;display:flex;flex-direction:column}
+#rstat{font-weight:700}#rstat.bad{color:var(--hot)}
+#rinfo{flex:1;display:flex;flex-direction:column;justify-content:center;padding:1rem 0;overflow-wrap:anywhere}
+#rnum{font-weight:900;font-size:2.7rem;line-height:1.1;letter-spacing:-.03em;color:var(--hot)}#rt{font-weight:700;font-size:1.3rem}
+#rmain{font-size:1.6rem;min-height:9rem;width:100%;white-space:normal}
+#remote .two{display:flex;margin-top:.8rem}#remote .two button{flex:1;min-height:4rem;padding:.4rem}#remote .two button+button{margin-left:.8rem}
+#remote button:disabled{opacity:.45}
+#join{margin:auto 0}#join input{font-size:1.8rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;margin:.6rem 0}#join h1{font-size:2.4rem;margin-bottom:1rem}
+@media(max-width:800px),(max-height:500px){#qr{width:12rem;height:12rem;margin-right:1.5rem;padding:.6rem}#pair h1{font-size:1.8rem;margin-bottom:.5rem}#pair p,#pair button{font-size:1rem}#code{font-size:2.2rem!important}#pstat{margin:.5rem 0}}
+@media(max-width:600px) and (min-height:501px){#pair{flex-direction:column;align-items:flex-start}#qr{margin:0 0 1.4rem}}
+@media(max-height:500px){#rmain{min-height:4.5rem}}
 </style>
 </head>
 <body>
@@ -67,6 +87,10 @@ button:focus,input:focus{outline:.25rem solid #fff;outline-offset:.2rem}
   <button class="main" id="go">Video starten</button>
   <p id="msg" role="status"></p>
   <p class="soft" id="stand"></p>
+  <div id="modes">
+   <button id="tvgo">TV-Variante: mit Handy steuern</button>
+   <button id="rgo">Dieses Gerät ist die Fernbedienung</button>
+  </div>
  </div>
  <div class="bars" aria-hidden="true"></div>
 </section>
@@ -86,6 +110,31 @@ button:focus,input:focus{outline:.25rem solid #fff;outline-offset:.2rem}
    <button class="main" id="next" hidden>Nächstes Video</button>
   </div>
  </div>
+</section>
+<section id="pair" hidden>
+ <div id="qr" role="img" aria-label="QR-Code für das Handy"></div>
+ <div>
+  <h1>Handy verbinden</h1>
+  <p>QR-Code mit der Handykamera scannen. Oder die App am Handy öffnen, „Dieses Gerät ist die Fernbedienung“ wählen und den Code eingeben:</p>
+  <p id="code">······</p>
+  <p id="pstat" role="status"></p>
+  <p id="pmsg" role="status"></p>
+  <button class="main" id="pgo">Video starten</button><button id="pback">Zurück</button>
+ </div>
+</section>
+
+<section id="remote" hidden>
+ <form id="join" hidden>
+  <h1>Code vom Fernseher</h1>
+  <label for="rcode">Am Fernseher „TV-Variante“ öffnen und den Code hier eingeben.</label>
+  <input id="rcode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <button class="main">Verbinden</button>
+ </form>
+ <p id="rstat" role="status"></p>
+ <div id="rinfo"><p id="rnum"></p><p id="rt"></p></div>
+ <button class="main" id="rmain" disabled>Video starten</button>
+ <div class="two"><button id="rskip" disabled>Anderes Video</button><button id="rplay" disabled>Pause</button></div>
+ <div class="two"><button id="rquit" disabled>Beenden</button><button id="rnew">Anderer Code</button></div>
 </section>
 <section id="load" hidden>Video wird gesucht …</section>
 
