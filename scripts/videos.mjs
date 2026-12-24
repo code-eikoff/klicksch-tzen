@@ -5,8 +5,8 @@ import { writeFile } from "node:fs/promises";
 const KEY = process.env.YOUTUBE_API_KEY?.trim();
 const OUT = process.argv[2] || "videos.json";
 const REGION = "DE";
-const SEARCHES = 30; // Google erlaubt standardmäßig 100 Suchen am Tag
-const PER_SIZE = 200; // höchstens so viele Videos je Größenordnung
+const SEARCHES = 15; // je Lauf. Google erlaubt 100 am Tag, den Rest nutzt suche.php für eigene Themen
+const PER_SIZE = 450; // höchstens so viele Videos je Größenordnung
 
 const WORDS = `Katze Hund Traktor Pizza Zaubertrick Bahnhof Schnee Flohmarkt Gitarre Rakete Pinguin Kuchen Angeln
 Roller Karneval Domino Wohnwagen Schach Vulkan Bagger Frisur Seifenkiste Jonglieren Kaninchen Modellbahn Achterbahn
@@ -14,6 +14,10 @@ Blasmusik Garten Origami Skateboard Papagei cooking parrot marble lawnmower tuto
 vintage goat karaoke wedding dance magic train museum balloon typewriter goalkeeper squirrel yodel accordion
 experiment parkour lego thunderstorm unboxing bakery`.split(/\s+/);
 const CAMERA = ["IMG", "DSC", "MOV", "MVI"];
+
+// YouTube-Kategorien, die in der App als Themen wählbar sind (siehe TOPICS in app.js)
+const TOPICS = ["10", "17", "20", "15", "23", "1", "2", "28", "26", "19", "22"];
+const THIN = 80; // Themen mit weniger Videos werden gezielt aufgefüllt
 
 const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
@@ -27,13 +31,14 @@ async function api(path, params) {
 }
 const PART = "snippet,statistics,status,contentDetails";
 
-async function search(i) {
+async function search(i, topic) {
   const q = { part: "id", type: "video", videoEmbeddable: "true", safeSearch: "strict", maxResults: 50, regionCode: REGION };
   if (i % 3 === 0) Object.assign(q, { q: pick(WORDS), order: "viewCount" });
   else if (i % 3 === 1) {
     const y = 2008 + rnd(new Date().getFullYear() - 2008);
     Object.assign(q, { q: pick(WORDS), publishedAfter: `${y}-01-01T00:00:00Z`, publishedBefore: `${y + 1}-01-01T00:00:00Z` });
   } else q.q = `${pick(CAMERA)} ${String(rnd(10000)).padStart(4, "0")}`; // kaum gesehene Privatvideos
+  if (topic) Object.assign(q, { q: pick(WORDS), videoCategoryId: topic });
   const ids = (await api("search", q)).map(v => v.id?.videoId).filter(Boolean);
   return ids.length ? api("videos", { part: PART, id: ids.join(","), maxResults: 50 }) : [];
 }
@@ -58,20 +63,28 @@ function hint(m) {
 // Bisherige Liste von der Seite holen und ihre Aufrufzahlen auffrischen (kostet kaum Kontingent)
 const SITE = "https://code-eikoff.github.io/klicksch-tzen/videos.json";
 const old = await fetch(SITE).then(r => r.ok ? r.json() : null).then(j => (j?.v || []).map(v => v.id)).catch(() => []);
-// Bei reinen Code-Änderungen keine Suchen verbrauchen, wenn schon genug Videos da sind
-const searches = process.env.GITHUB_EVENT_NAME === "push" && old.length >= 300 ? 0 : SEARCHES;
-
-const jobs = Array.from({ length: searches }, (_, i) => () => search(i));
-for (const regionCode of ["DE", "US", "GB"]) jobs.push(() => api("videos", { part: PART, chart: "mostPopular", maxResults: 50, regionCode }));
-
-for (let i = 0; i < old.length; i += 50) jobs.push(() => api("videos", { part: PART, id: old.slice(i, i + 50).join(","), maxResults: 50 }));
+// Bei reinen Code-Änderungen nur dünne Themen auffüllen, wenn schon genug Videos da sind
+const quick = process.env.GITHUB_EVENT_NAME === "push" && old.length >= 300;
 
 const found = new Map();
 let lastError;
-for (const job of jobs) {
+async function run(job) {
   try { for (const v of await job()) if (usable(v)) found.set(v.id, v); }
   catch (e) { lastError = e; }
 }
+for (let i = 0; i < old.length; i += 50) await run(() => api("videos", { part: PART, id: old.slice(i, i + 50).join(","), maxResults: 50 }));
+for (const regionCode of ["DE", "US", "GB"]) {
+  await run(() => api("videos", { part: PART, chart: "mostPopular", maxResults: 50, regionCode }));
+  // Nicht jede Kategorie hat eine Bestenliste, solche Fehler sind harmlos
+  for (const videoCategoryId of TOPICS) await api("videos", { part: PART, chart: "mostPopular", videoCategoryId, maxResults: 50, regionCode }).then(l => { for (const v of l) if (usable(v)) found.set(v.id, v); }, () => {});
+}
+const size = t => [...found.values()].filter(v => v.snippet.categoryId === t).length;
+const thin = TOPICS.map(t => [size(t), t]).filter(t => t[0] < THIN).sort((a, b) => a[0] - b[0]).map(t => t[1]);
+const jobs = thin.map(t => () => search(rnd(2), t));
+if (!quick) {
+  while (jobs.length < SEARCHES) jobs.push(jobs.length % 2 ? () => search(rnd(3)) : () => search(rnd(2), pick(TOPICS)));
+}
+for (const job of jobs) await run(job);
 if (found.size < 20) {
   // Abbruch: die bisherige Version der Seite bleibt online
   console.error(`::error::${hint(lastError?.message ?? "Zu wenige Videos gefunden.")}`);
@@ -80,7 +93,7 @@ if (found.size < 20) {
 const count = {};
 const videos = [...found.values()]
   .sort(() => Math.random() - 0.5)
-  .map(v => ({ id: v.id, t: v.snippet.title, c: v.snippet.channelTitle, y: v.snippet.publishedAt.slice(0, 4), n: Number(v.statistics.viewCount) }))
+  .map(v => ({ id: v.id, t: v.snippet.title, c: v.snippet.channelTitle, y: v.snippet.publishedAt.slice(0, 4), n: Number(v.statistics.viewCount), k: v.snippet.categoryId }))
   .filter(v => { const k = Math.floor(Math.log10(v.n)); return (count[k] = (count[k] || 0) + 1) <= PER_SIZE; });
 await writeFile(OUT, JSON.stringify({ at: Date.now(), v: videos }));
-console.log(`${videos.length} Videos gespeichert.${lastError ? " Letzter Fehler: " + lastError.message : ""}`);
+console.log(`${videos.length} Videos gespeichert. Je Thema: ${TOPICS.map(t => t + "=" + videos.filter(v => v.k === t).length).join(" ")}.${lastError ? " Letzter Fehler: " + lastError.message : ""}`);
