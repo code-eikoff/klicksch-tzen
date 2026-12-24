@@ -25,7 +25,6 @@ button:focus,input:focus{outline:.25rem solid #fff;outline-offset:.2rem}
 #setup{min-height:100vh;display:flex;flex-direction:column}
 #setup .in{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%;max-width:46rem;margin:0 auto;padding:2rem 1.2rem}
 #setup .lead{font-size:1.4rem;margin:1rem 0 1.6rem}
-#go{align-self:flex-start;font-size:1.4rem;min-height:4rem;padding:.5rem 2rem}
 #msg{margin:1rem 0;font-weight:700;color:var(--hot)}#msg:empty{margin:.6rem 0}
 #local{background:var(--hot);color:#0a0f3c;padding:1.2rem 1.4rem;border-radius:.4rem;font-size:1.1rem}
 #game{position:fixed;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;background:var(--deep)}
@@ -43,7 +42,7 @@ button:focus,input:focus{outline:.25rem solid #fff;outline-offset:.2rem}
 /* Handy quer */
 @media(max-height:500px){
  :root{--bar:68px}#setup .in{padding:1rem 1.2rem}h1{font-size:2.3rem}#setup .lead{margin:.5rem 0 .9rem}.bars{height:.5rem}
- #go{min-height:3rem;font-size:1.1rem}#bar{padding:0 1rem}#info{margin-right:.8rem}#vt{font-size:1rem}#meta{font-size:.85rem}
+ #bar{padding:0 1rem}#info{margin-right:.8rem}#vt{font-size:1rem}#meta{font-size:.85rem}
  #num{font-size:2.5rem}#num small{font-size:1rem}#btns button{min-height:48px;font-size:1rem;padding:.3rem 1rem}
 }
 /* Handy hoch */
@@ -54,7 +53,8 @@ button:focus,input:focus{outline:.25rem solid #fff;outline-offset:.2rem}
  #btns{flex-direction:column-reverse;align-items:stretch}#btns button+button{margin:0 0 .8rem}
 }
 /* TV-Variante und Handy-Fernbedienung */
-#modes{margin-top:1.4rem;display:flex;flex-wrap:wrap}#modes button{margin:0 .8rem .8rem 0}
+#modes{display:flex;flex-direction:column}#modes button{text-align:left;padding:.8rem 1.3rem;white-space:normal;margin-bottom:.8rem}
+#modes b{display:block;font-size:1.35rem;line-height:1.25}#modes span{font-weight:500;font-size:1rem}
 #pair{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem}
 #qr{background:#fff;padding:1.2rem;border-radius:.4rem;width:26rem;height:26rem;margin-right:4rem;flex:none}
 #qr svg{display:block;width:100%;height:100%}
@@ -63,7 +63,8 @@ button:focus,input:focus{outline:.25rem solid #fff;outline-offset:.2rem}
 #pstat{font-weight:700;margin:1.2rem 0}#pmsg{color:var(--hot);font-weight:700}
 #pair button{font-size:1.4rem;margin:.6rem .8rem 0 0}
 #remote{min-height:100vh;max-width:34rem;margin:0 auto;padding:1.2rem;display:flex;flex-direction:column}
-#rstat{font-weight:700}#rstat.bad{color:var(--hot)}
+#rhead{display:flex;align-items:center;justify-content:space-between}#rhead button,#rquit{background:none;color:var(--soft);font-weight:500;text-decoration:underline;padding:.4rem 0}#rhead button{margin-left:1rem}#rquit{width:100%;margin-top:.4rem}
+#rstat{font-weight:700}#rround{font-weight:700;margin-bottom:.8rem}#rhint{margin-top:.6rem}#rstat.bad{color:var(--hot)}
 #rinfo{flex:1;display:flex;flex-direction:column;justify-content:center;padding:1rem 0;overflow-wrap:anywhere}
 #rnum{font-weight:900;font-size:2.7rem;line-height:1.1;letter-spacing:-.03em;color:var(--hot)}#rt{font-weight:700;font-size:1.3rem}
 #rmain{font-size:1.6rem;min-height:9rem;width:100%;white-space:normal}
@@ -72,7 +73,16 @@ button:focus,input:focus{outline:.25rem solid #fff;outline-offset:.2rem}
 #join{margin:auto 0}#join input{font-size:1.8rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;margin:.6rem 0}#join h1{font-size:2.4rem;margin-bottom:1rem}
 @media(max-width:800px),(max-height:500px){#qr{width:12rem;height:12rem;margin-right:1.5rem;padding:.6rem}#pair h1{font-size:1.8rem;margin-bottom:.5rem}#pair p,#pair button{font-size:1rem}#code{font-size:2.2rem!important}#pstat{margin:.5rem 0}}
 @media(max-width:600px) and (min-height:501px){#pair{flex-direction:column;align-items:flex-start}#qr{margin:0 0 1.4rem}}
-@media(max-height:500px){#rmain{min-height:4.5rem}}
+@media(max-height:500px){#remote{max-width:none;padding:.6rem 1.2rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;grid-column-gap:1.5rem}#rhead{grid-column:1/3}#join{grid-column:1/3}#rmain{min-height:5rem;font-size:1.3rem}#remote .two{margin-top:.5rem}#remote .two button{min-height:3rem}}
+/* Handy steuert: schmale Zeile, das Video bekommt den Platz */
+#bar{transition:height .3s}
+#game.slim{--bar:3rem}#game.slim.shown{--bar:5.6rem}
+.slim #btns{display:none}.slim #info{display:flex;align-items:center;margin:0}
+.slim #vt{font-size:1.15rem;flex:0 1 auto;white-space:nowrap}.slim #meta{font-size:1rem;margin-left:1.2rem;white-space:nowrap;flex:none}
+.slim #num{font-size:3.8rem;margin-right:2rem;flex:none}.slim #num small{display:inline;margin-left:.35em}
+@media(max-height:500px){#game.slim{--bar:2.2rem}#game.slim.shown{--bar:3.4rem}.slim #num{font-size:2.2rem}.slim #vt{font-size:.95rem}.slim #meta{font-size:.85rem}}
+@media(max-height:500px){#modes{flex-direction:row}#modes button{flex:1;margin:0 .6rem 0 0;padding:.6rem .8rem}#modes b{font-size:1rem}#modes span{font-size:.85rem}}
+@media(prefers-reduced-motion:reduce){#bar{transition:none}}
 </style>
 </head>
 <body>
@@ -84,13 +94,13 @@ button:focus,input:focus{outline:.25rem solid #fff;outline-offset:.2rem}
   <div id="local" hidden>
    <b>So kann YouTube hier keine Videos abspielen (Fehler 153).</b> Die App ist gerade nur als Datei geöffnet. Öffne sie stattdessen hier: <a href="https://code-eikoff.github.io/klicksch-tzen/" style="color:inherit">code-eikoff.github.io/klicksch-tzen</a>
   </div>
-  <button class="main" id="go">Video starten</button>
+  <div id="modes">
+   <button class="main" id="go"><b>Hier abspielen</b><span>Video und Knöpfe auf diesem Bildschirm</span></button>
+   <button id="tvgo"><b>Fernseher mit Handy steuern</b><span>Auf dem Fernseher auswählen, dann QR-Code scannen</span></button>
+   <button id="rgo"><b>Dieses Handy ist die Fernbedienung</b><span>Mit dem Code vom Fernseher verbinden</span></button>
+  </div>
   <p id="msg" role="status"></p>
   <p class="soft" id="stand"></p>
-  <div id="modes">
-   <button id="tvgo">TV-Variante: mit Handy steuern</button>
-   <button id="rgo">Dieses Gerät ist die Fernbedienung</button>
-  </div>
  </div>
  <div class="bars" aria-hidden="true"></div>
 </section>
@@ -114,8 +124,8 @@ button:focus,input:focus{outline:.25rem solid #fff;outline-offset:.2rem}
 <section id="pair" hidden>
  <div id="qr" role="img" aria-label="QR-Code für das Handy"></div>
  <div>
-  <h1>Handy verbinden</h1>
-  <p>QR-Code mit der Handykamera scannen. Oder die App am Handy öffnen, „Dieses Gerät ist die Fernbedienung“ wählen und den Code eingeben:</p>
+  <h1 id="ph1">Handy verbinden</h1>
+  <p id="phow">QR-Code mit der Handykamera scannen. Oder die App am Handy öffnen, „Dieses Handy ist die Fernbedienung“ wählen und den Code eingeben:</p>
   <p id="code">······</p>
   <p id="pstat" role="status"></p>
   <p id="pmsg" role="status"></p>
@@ -130,11 +140,14 @@ button:focus,input:focus{outline:.25rem solid #fff;outline-offset:.2rem}
   <input id="rcode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
   <button class="main">Verbinden</button>
  </form>
- <p id="rstat" role="status"></p>
- <div id="rinfo"><p id="rnum"></p><p id="rt"></p></div>
- <button class="main" id="rmain" disabled>Video starten</button>
- <div class="two"><button id="rskip" disabled>Anderes Video</button><button id="rplay" disabled>Pause</button></div>
- <div class="two"><button id="rquit" disabled>Beenden</button><button id="rnew">Anderer Code</button></div>
+ <div id="rhead"><p id="rstat" role="status"></p><button id="rnew">Code ändern</button></div>
+ <div id="rinfo"><p id="rnum"></p><p id="rround"></p><p id="rt"></p><p id="rhint" class="soft"></p></div>
+ <div id="rctl">
+  <button class="main" id="rmain">Video starten</button>
+  <div class="two"><button id="rskip">Anderes Video</button><button id="rplay">Pause</button></div>
+  <div class="two"><button id="rlow">Leiser</button><button id="rloud">Lauter</button></div>
+  <button id="rquit">Spiel beenden</button>
+ </div>
 </section>
 <section id="load" hidden>Video wird gesucht …</section>
 
