@@ -1,5 +1,15 @@
 (function(){
 "use strict";
+// Adresse von suche.php auf dem eigenen Webspace. Leer = eigene Themen nur aus der vorhandenen Liste.
+var SEARCH_URL=window.KS_SEARCH||"";
+// Themen: Nummern sind YouTubes Kategorien
+var TOPICS=[["","Random"],["10","Musik"],["17","Sport"],["20","Gaming"],["15","Tiere"],["23","Comedy"],["1","Film & Animation"],["2","Autos"],["28","Technik & Wissen"],["26","Tipps & Style"],["19","Reisen"],["22","Leute & Alltag"]];
+var JOKES=["Die Antwort ist 42. Die Frage lädt noch.","Habt ihr es schon mit Aus- und Wiedereinschalten versucht?","Man spaziert nicht einfach so in ein YouTube-Archiv.","Video wird aus der Cloud gepustet. Wie früher beim Spielmodul.",
+"Schrödingers Video: gleichzeitig geladen und nicht geladen.","Viel laden. Sehr Video. Wow.","Bielefeld wird durchsucht … kein Ergebnis.","Der Fluxkompensator braucht noch 1,21 Gigawatt.","Am Ende gibt es Kuchen. Ehrlich.",
+"Es ist nie das DNS. Es war das DNS.","Rickroll-Risiko wird berechnet: hoch.","Auf meinem Rechner lief es.","Das Internet wird kurz vom Netz genommen. Bitte nicht der Oma sagen.","Katzenvideos werden aussortiert. Scherz, die bleiben natürlich drin.",
+"Es gibt 10 Arten von Menschen: Die einen verstehen Binär, die anderen warten hier.","Das Kraftniveau dieses Themas liegt bei über 9000.","Eine Ente aus Gummi prüft gerade den Code.","Laden mit 56k. Bitte nicht telefonieren.",
+"Der Hamster im Serverraum macht kurz Pause.","Würfelwurf auf Internet: natürliche 1.","Jemand im Internet hat unrecht. Das klären wir noch schnell.","Dieser Ladebalken wurde wegen Lügens entlassen.","sudo lade schneller","Rote Hemden bitte zuerst durch das Portal.",
+"Fehler 418: Der Server ist eine Teekanne.","Der Algorithmus tut so, als würde er nachdenken.","Noch schnell ein Backup vom Backup.","Tabs oder Leerzeichen? Der Server streitet noch."];
 // Probelauf, falls videos.json fehlt: gerundete Näherungswerte, nicht aktuell
 var DEMO=[["dQw4w9WgXcQ","Rick Astley – Never Gonna Give You Up",1.7e9],["9bZkp7q19f0","PSY – Gangnam Style",5.6e9],["jNQXAC9IVRw","Me at the zoo",3.8e8],["kJQP7kiw5Fk","Luis Fonsi – Despacito",8.8e9],["JGwWNGJdvx8","Ed Sheeran – Shape of You",6.5e9],["OPf0YbXqDm0","Mark Ronson – Uptown Funk",5.6e9],["fJ9rUzIMcZQ","Queen – Bohemian Rhapsody",1.9e9],["hT_nvWreIhg","OneRepublic – Counting Stars",4.2e9]];
 function $(i){return document.getElementById(i)}
@@ -32,12 +42,33 @@ function load(){
   $("stand").textContent=demo?"Probelauf: Die Videoliste von GitHub fehlt noch. Bis dahin laufen nur 8 bekannte Videos mit ungefähren Zahlen.":full(all.length)+" Videos bereit. Aufrufe vom "+new Date(j.at).toLocaleDateString("de-DE")+".";
  });
 }
+var topic={k:"",t:"Random"},batch=0; // k = Kategorie, bei eigenem Thema q = Suchtext
+function oops(m){var e=new Error("topic");e.say=m;return e}
+function fresh(list){
+ var seen=demo?[]:store("ks_seen")||[],f=list.filter(function(v){return seen.indexOf(v.id)<0});
+ return f.length?f:list.slice();
+}
+function local(q){
+ var w=q.toLowerCase().split(/\s+/);
+ return demo?[]:all.filter(function(v){var s=(v.t+" "+v.c).toLowerCase();return w.every(function(x){return s.indexOf(x)>=0})});
+}
+function find(q){
+ var mine=local(q);
+ function fallback(m){if(mine.length>=5)return mine;throw oops(m)}
+ if(!SEARCH_URL)return Promise.resolve().then(function(){return fallback("Zu „"+q+"“ sind zu wenige Videos in der Liste. Die Live-Suche ist noch nicht eingerichtet.")});
+ var late=new Promise(function(ok,no){setTimeout(function(){no(new Error("late"))},25000)});
+ return Promise.race([late,fetch(SEARCH_URL+"?n="+batch%3+"&q="+encodeURIComponent(q)).then(function(r){return r.json()})]).then(function(j){
+  if(j.v&&j.v.length)return j.v;
+  return fallback(j.e||"Zu „"+q+"“ hat YouTube nichts Passendes. Probiert ein anderes Wort.");
+ },function(){return fallback("Die Live-Suche antwortet nicht. Versucht es gleich nochmal.")});
+}
 function ensure(){
  return load().then(function(){
   if(pool.length)return;
-  var seen=demo?[]:store("ks_seen")||[];
-  pool=all.filter(function(v){return seen.indexOf(v.id)<0});
-  if(!pool.length){pool=all.slice();store("ks_seen",[])}
+  if(topic.q)return find(topic.q).then(function(v){batch++;pool=fresh(v)});
+  var list=topic.k?all.filter(function(v){return v.k===topic.k}):all;
+  if(!list.length)throw oops("Für „"+topic.t+"“ sind noch keine Videos da. Sie kommen mit der nächsten Aktualisierung.");
+  pool=fresh(list);
  });
 }
 // Erst Größenordnung losen, dann Video: so kommen Mini- und Megahits gleich oft dran
@@ -77,22 +108,25 @@ function playVideo(id){
 }
 
 // ---------- Ablauf ----------
-function start(){
+function start(t){
  if(isLocal)return;
+ if(t){topic=t;batch=0;pool=[]}
  fails=0;$("msg").textContent=$("pmsg").textContent="";
  var h=document.documentElement; // am Handy Vollbild, damit keine Browserleiste mitgespiegelt wird
  if(navigator.maxTouchPoints&&Math.min(screen.width,screen.height)<700&&h.requestFullscreen){var p=h.requestFullscreen();if(p&&p.catch)p.catch(function(){})}
- newVideo();
+ newVideo(topic.k||topic.q?2600:0);
 }
-function newVideo(){
- phase="load";cancelAnimationFrame(raf);clearTimeout(watch);show("setup",false);show("pair",false);clearTimeout(loader);loader=setTimeout(function(){if(phase==="load")show("load",true)},cur&&yt?400:0);sync();
- Promise.all([ensure(),loadYT()]).then(function(){
-  if(phase!=="load")return;
+var gen=0;
+function newVideo(least){
+ var my=++gen;least=least>0?least:0;phase="load";cancelAnimationFrame(raf);clearTimeout(watch);["setup","pair","topics"].forEach(function(i){show(i,false)});clearTimeout(loader);loader=setTimeout(function(){if(phase==="load"&&my===gen)joke(true)},least||!yt?0:400);sync();
+ if(least&&yt&&yt.pauseVideo)yt.pauseVideo();
+ Promise.all([ensure(),loadYT(),new Promise(function(ok){setTimeout(ok,least)})]).then(function(){
+  if(phase!=="load"||my!==gen)return;
   cur=draw();phase="play";
-  $("vt").textContent=cur.t;$("meta").textContent=demo?"Probelauf":[cur.c,cur.y&&"hochgeladen "+cur.y].filter(Boolean).join(" · ");
+  $("vt").textContent=cur.t;$("meta").textContent=demo?"Probelauf":[topic.k||topic.q?"Thema: "+topic.t:"",cur.c,cur.y&&"hochgeladen "+cur.y].filter(Boolean).join(" · ");
   show("meta",true);show("num",false);show("next",false);show("show",true);show("skip",true);
-  show("game",true);show("load",false);playVideo(cur.id);slim();$("show").focus();sync();
- }).catch(function(e){quit(e.message==="yt"?"YouTube ist nicht erreichbar. Prüfe die Internetverbindung.":"Videos konnten nicht geladen werden. Prüfe die Internetverbindung.")});
+  show("game",true);joke(false);playVideo(cur.id);slim();$("show").focus();sync();
+ }).catch(function(e){if(my!==gen||phase!=="load")return;if(e.say){topic={k:"",t:"Random"};pool=[];if(tv)quit(e.say);else openTopics(e.say);return}quit(e.message==="yt"?"YouTube ist nicht erreichbar. Prüfe die Internetverbindung.":"Videos konnten nicht geladen werden. Prüfe die Internetverbindung.")});
 }
 function reveal(){
  if(phase!=="play")return;phase="shown";shownAt=Date.now();
@@ -107,7 +141,7 @@ function reveal(){
 }
 function quit(msg){
  phase=tv?"pair":"setup";cancelAnimationFrame(raf);clearTimeout(watch);
- yt=null;playing=false;$("tv").textContent="";show("game",false);show("load",false);show("setup",!tv);show("pair",tv);
+ yt=null;playing=false;$("tv").textContent="";show("game",false);joke(false);show("topics",false);show("setup",!tv);show("pair",tv);
  $(tv?"pmsg":"msg").textContent=msg||"";$(tv?"pgo":"go").focus();sync();
 }
 // Solange das Handy steuert, bleibt am Fernseher nur eine schmale Zeile. Pfeiltasten oder Maus holen die Knöpfe zurück.
@@ -121,23 +155,68 @@ function wake(){awake=Date.now()+8000;slim()}
 document.addEventListener("mousemove",function(e){if(tv&&(e.movementX||e.movementY))wake()});
 function toggle(){if(!yt||!yt.playVideo)return;if(playing)yt.pauseVideo();else yt.playVideo()}
 
-$("go").onclick=start;$("show").onclick=reveal;$("next").onclick=newVideo;$("skip").onclick=newVideo;
+
+// ---------- Themenauswahl ----------
+function tiles(pickTopic,now){
+ var box=$("tiles");box.textContent="";
+ TOPICS.forEach(function(t){
+  var b=document.createElement("button");b.type="button";b.textContent=t[1];if(!now.q&&now.k===t[0])b.className="on";
+  if(all&&!demo&&t[0]&&!all.some(function(v){return v.k===t[0]}))b.disabled=true;
+  b.onclick=function(){pickTopic({k:t[0],t:t[1]})};box.appendChild(b);
+ });
+ $("ownq").value=now.q||"";
+ $("own").onsubmit=function(e){e.preventDefault();var q=$("ownq").value.replace(/\s+/g," ").trim();if(q){$("ownq").blur();pickTopic({k:"",t:q,q:q})}else $("ownq").focus()};
+}
+function openTopics(msg){
+ gen++;phase="topics";cancelAnimationFrame(raf);clearTimeout(watch);yt=null;playing=false;$("tv").textContent="";
+ ["game","setup","pair"].forEach(function(i){show(i,false)});joke(false);show("topics",true);
+ $("tmsg").textContent=typeof msg==="string"?msg:"";tiles(start,topic);
+ ($("tiles").querySelector(".on")||$("tiles").firstChild).focus();sync();
+}
+$("topicgo").onclick=$("ptopic").onclick=$("gtopic").onclick=openTopics;$("tback").onclick=function(){quit()};
+
+// ---------- Ladebildschirm ----------
+var jokeT=0,boxR=0,last=-1;
+function joke(on){
+ clearInterval(jokeT);cancelAnimationFrame(boxR);show("load",on);if(!on)return;
+ function next(){var i;do i=rnd(JOKES.length);while(i===last);last=i;$("joke").textContent=JOKES[i]}
+ next();jokeT=setInterval(next,2800);
+ $("lwhat").textContent=topic.k||topic.q?"Videos zum Thema „"+topic.t+"“ werden geholt":"Videos werden geholt";
+ // Hüpfender Kasten: trifft er je genau die Ecke?
+ var b=$("box"),W=$("load").clientWidth-b.offsetWidth,H=$("load").clientHeight-b.offsetHeight,x=Math.random()*W,y=Math.random()*H,v=Math.max(W,H)/5000,dx=v,dy=v*.8,t0=0,c=0,C=["#ffe11a","#2ee6f2","#4be36a","#ff7ad1","#ff8a5c","#fff"];
+ function put(){b.style.transform="translate("+x+"px,"+y+"px)"}
+ if(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches){x=W/2;y=H*.12;put();return}
+ boxR=requestAnimationFrame(function f(t){
+  var d=t0?Math.min(50,t-t0):0,hit=false;t0=t;x+=dx*d;y+=dy*d;
+  if(x<0||x>W){x=x<0?0:W;dx=-dx;hit=true}if(y<0||y>H){y=y<0?0:H;dy=-dy;hit=true}
+  if(hit)b.style.background=C[++c%C.length];put();boxR=requestAnimationFrame(f);
+ });
+}
+$("go").onclick=function(){start({k:"",t:"Random"})};$("show").onclick=reveal;$("next").onclick=$("skip").onclick=function(){newVideo()};
 $("play").onclick=function(){if(yt&&yt.playVideo)yt.playVideo()};
 
 // Fernbedienung/Tastatur: Pfeile wechseln den Knopf, OK drückt, Zurück führt zum Start
 var backAt=0;
 function back(){if(Date.now()-backAt<400)return;backAt=Date.now();if(phase==="pair")leaveTV();else if(phase!=="setup")quit()}
 document.addEventListener("keydown",function(e){
- var k=e.keyCode,a=document.activeElement;
+ var k=e.keyCode,a=document.activeElement||document.body;
  if(k===461||k===10009||k===27){if(phase!=="setup"){e.preventDefault();back()}return}
  if((k===415||k===19||k===179||k===10252)&&(phase==="play"||phase==="shown")){toggle();return}
  if(k===13&&e.repeat){e.preventDefault();return}
  if($("game").classList.contains("slim")&&(k===13||(k>=37&&k<=40))){e.preventDefault();if(k!==13)wake();else if(phase==="play")reveal();else newVideo();return}
  if(tv&&awake>Date.now())awake=Date.now()+8000;
  if(k<37||k>40||(a.tagName==="INPUT"&&k%2))return;
- var all=Array.prototype.filter.call(document.querySelectorAll("button,input"),function(b){return b.offsetParent!==null});
- if(!all.length)return;e.preventDefault();
- var i=all.indexOf(a)+(k<39?-1:1);all[Math.max(0,Math.min(all.length-1,i))].focus();
+ e.preventDefault();var dx=k===37?-1:k===39?1:0,dy=k===38?-1:k===40?1:0,best=null,bd=1e9;
+ var btn=Array.prototype.filter.call(document.querySelectorAll("button,input"),function(b){return b.offsetParent!==null&&!b.disabled});
+ if(btn.indexOf(a)<0){if(btn[0])btn[0].focus();return}
+ var A=a.getBoundingClientRect();
+ btn.forEach(function(b){
+  var B=b.getBoundingClientRect(),x=(B.left+B.right-A.left-A.right)/2,y=(B.top+B.bottom-A.top-A.bottom)/2;
+  if(b===a||(dx?x*dx<5||(B.top>=A.bottom||B.bottom<=A.top):y*dy<5))return;
+  var over=dx||(B.left<A.right&&B.right>A.left),d=Math.abs(dx?x:y)+Math.abs(dx?y:x)*(over?.2:2);
+  if(d<bd){bd=d;best=b}
+ });
+ if(best)best.focus();
 });
 
 // ---------- Verbindung Fernseher <-> Handy ----------
@@ -171,14 +250,14 @@ function connect(url,sub,onOpen,onMsg,onClose){
  },4000);
  return{send:function(topic,o){if(ok&&!dead&&ws.readyState===1)ws.send(packet(48,str(topic).concat(utf8(JSON.stringify(o)))))},close:function(){dead=true;clearInterval(timer);try{ws.close()}catch(e){}}};
 }
-function topic(c,to){return"klickschaetzer/"+c+"/"+to}
+function route(c,to){return"klickschaetzer/"+c+"/"+to}
 
 // Fernseher
 var link=null,code="",ABC="CDEFHJKLMNPRTUVWXY3479";
 function sync(){
  if(!link||!code)return;
- link.send(topic(code,"fern"),{p:phase,t:cur&&(phase==="play"||phase==="shown")?String(cur.t).slice(0,200):"",
-  n:phase==="shown"&&Date.now()-shownAt>1500?cur.n:0,d:demo,r:playing,m:phase==="pair"?$("pmsg").textContent:""});
+ link.send(route(code,"fern"),{p:phase,t:cur&&(phase==="play"||phase==="shown")?String(cur.t).slice(0,200):"",
+  n:phase==="shown"&&Date.now()-shownAt>1500?cur.n:0,d:demo,r:playing,h:topic.t,q:topic.q||"",k:topic.k,m:phase==="pair"?$("pmsg").textContent:""});
 }
 function pstat(){
  if(!tv)return;
@@ -186,7 +265,7 @@ function pstat(){
  $("ph1").textContent=on?"✓ Handy verbunden":"Handy verbinden";
  ["phow","code"].forEach(function(i){show(i,!on)});show("qr",!on&&!!code&&!!$("qr").firstChild);
  $("pstat").textContent=on?"Tippt am Handy auf „Video starten“.":code?"Warte auf das Handy. Ohne Handy geht es mit der TV-Fernbedienung.":"Verbindung wird aufgebaut …";
- slim();
+$("ptopic").textContent="Thema: "+topic.t;slim();
 }
 setInterval(pstat,2000);
 function drawQR(){
@@ -202,12 +281,16 @@ function tvLink(n){
  var id=store("ks_code");
  if(!/^[A-Z0-9]{5}$/.test(id||"")){id="";for(var i=0;i<5;i++)id+=pick(ABC);store("ks_code",id)}
  var c="AB".charAt(n)+id;
- link=connect(BROKERS[n],topic(c,"tv"),function(){
+ link=connect(BROKERS[n],route(c,"tv"),function(){
   if(code!==c){code=c;$("code").textContent=c;drawQR()}pstat();sync();
  },function(m){
   phoneAt=Date.now();pstat();
   if(m.c==="hi")sync();
-  else if(m.c==="start"){if(phase==="pair")start()}
+  else if(m.c==="start"){if(phase==="pair"||phase==="topics")start()}
+  else if(m.c==="theme"){
+   var hit=TOPICS.filter(function(t){return t[0]===m.k})[0],q=typeof m.q==="string"?m.q.replace(/\s+/g," ").trim().slice(0,60):"";
+   if(q)start({k:"",t:q,q:q});else if(hit)start({k:hit[0],t:hit[1]});
+  }
   else if(m.c==="show")reveal();
   else if(m.c==="next"){if(phase==="shown")newVideo()}
   else if(m.c==="skip"){if(phase==="play")newVideo()}
@@ -224,7 +307,7 @@ function enterTV(){
  tv=true;phase="pair";phoneAt=0;show("setup",false);show("pair",true);$("pmsg").textContent="";pstat();$("pgo").focus();tvLink(code?"AB".indexOf(code.charAt(0)):0);
 }
 function leaveTV(){tv=false;if(link)link.close();link=null;quit()}
-$("tvgo").onclick=enterTV;$("pgo").onclick=start;$("pback").onclick=leaveTV;
+$("tvgo").onclick=enterTV;$("pgo").onclick=function(){start()};$("pback").onclick=leaveTV;
 $("rgo").onclick=function(){location.search="?r="+(store("ks_remote")||"")};
 
 // Handy als Fernbedienung
@@ -239,12 +322,12 @@ function remote(c){
   $("join").onsubmit=function(e){e.preventDefault();var v=$("rcode").value.replace(/\s/g,"").toUpperCase();if(/^[AB][A-Z0-9]{5}$/.test(v))location.search="?r="+v;else $("rcode").focus()};
   $("rcode").focus();return;
  }
- function send(x){if(bus)bus.send(topic(c,"tv"),{c:x})}
+ function send(x,o){o=o||{};o.c=x;if(bus)bus.send(route(c,"tv"),o)}
  function draw(){
   var on=st&&Date.now()-seen<25000,p=on?st.p:"",lost=!on&&(seen||Date.now()-tried>12000),run=p==="play"||p==="shown";
   $("rstat").className=lost?"bad":"";
   $("rstat").textContent=on?"✓ Verbunden":lost?"Nicht verbunden":"Verbinde mit "+c+" …";
-  show("rctl",on);show("rquit",on&&p!=="pair");
+  show("rctl",on);show("rquit",on&&p!=="pair");$("rtheme").textContent="Thema: "+(st&&st.h||"Random");$("rtheme").disabled=p==="load";
   Array.prototype.forEach.call(document.querySelectorAll("#rctl .two"),function(d){d.hidden=!run&&p!=="load"});
   $("rmain").textContent={play:"Aufrufe anzeigen",shown:"Nächstes Video",load:"Video wird gesucht …"}[p]||"Video starten";
   $("rmain").disabled=p==="load"||wait>Date.now();
@@ -257,8 +340,10 @@ function remote(c){
  }
  function open(){
   if(bus)bus.close();
-  bus=connect(BROKERS["AB".indexOf(c.charAt(0))],topic(c,"fern"),function(){send("hi")},function(m){if(!seen)store("ks_remote",c);if(!st||st.p!==m.p)wait=0;st=m;seen=Date.now();draw()},function(){setTimeout(open,1500)});
+  bus=connect(BROKERS["AB".indexOf(c.charAt(0))],route(c,"fern"),function(){send("hi")},function(m){if(!seen)store("ks_remote",c);if(!st||st.p!==m.p)wait=0;st=m;seen=Date.now();draw()},function(){setTimeout(open,1500)});
  }
+function themes(on){show("remote",!on);show("topics",on);if(on){$("tmsg").textContent="";tiles(function(t){themes(false);send("theme",{k:t.k,q:t.q||""});wait=Date.now()+1500;draw();setTimeout(draw,1600)},{k:st&&st.k||"",q:st&&st.q||""});scrollTo(0,0)}}
+ $("rtheme").onclick=function(){themes(true)};$("tback").onclick=function(){themes(false)};
  var lock=null;
  function awakeLock(){ // Handy-Display anlassen, sonst reißt die Verbindung ab
   if(navigator.wakeLock&&!document.hidden&&(!lock||lock.released))navigator.wakeLock.request("screen").then(function(l){lock=l}).catch(function(){});
