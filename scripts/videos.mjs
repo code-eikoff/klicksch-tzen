@@ -61,8 +61,11 @@ function hint(m) {
 }
 
 // Bisherige Liste von der Seite holen und ihre Aufrufzahlen auffrischen (kostet kaum Kontingent)
-const SITE = "https://code-eikoff.github.io/klicksch-tzen/videos.json";
-const old = await fetch(SITE).then(r => r.ok ? r.json() : null).then(j => (j?.v || []).map(v => v.id)).catch(() => []);
+const SITES = ["https://klicks.aufecht.de/videos.json", "http://klicks.aufecht.de/videos.json", "https://code-eikoff.github.io/klicksch-tzen/videos.json"];
+let old = [];
+for (const site of SITES) {
+  if (!old.length) old = await fetch(site).then(r => r.ok ? r.json() : null).then(j => (j?.v || []).map(v => v.id)).catch(() => []);
+}
 // Bei reinen Code-Änderungen nur dünne Themen auffüllen, wenn schon genug Videos da sind
 const quick = process.env.GITHUB_EVENT_NAME === "push" && old.length >= 300;
 
