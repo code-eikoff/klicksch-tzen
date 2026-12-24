@@ -13,6 +13,6 @@ App: https://code-eikoff.github.io/klicksch-tzen/
 
 Danach läuft der Workflow zweimal täglich von selbst. Der Schlüssel bleibt in GitHub und steht nie in der App.
 
-## TV-Variante
+## Fernseher mit Handy steuern
 
-Am Fernseher „TV-Variante: mit Handy steuern“ wählen und den QR-Code mit dem Handy scannen. Die TV-Fernbedienung funktioniert parallel. Die Knopfdrücke laufen über die öffentlichen MQTT-Vermittler broker.emqx.io oder broker.hivemq.com.
+Am Fernseher „Fernseher mit Handy steuern“ wählen und den QR-Code mit dem Handy scannen. Solange das Handy verbunden ist, zeigt der Fernseher unten nur eine schmale Zeile. Mit der TV-Fernbedienung holen die Pfeiltasten die Knöpfe zurück, OK deckt auf oder geht weiter. Die Knopfdrücke laufen über die öffentlichen MQTT-Vermittler broker.emqx.io oder broker.hivemq.com.
