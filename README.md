@@ -12,3 +12,7 @@ App: https://code-eikoff.github.io/klicksch-tzen/
 4. Unter Actions → „Videos holen und veröffentlichen“ → „Run workflow“ starten.
 
 Danach läuft der Workflow zweimal täglich von selbst. Der Schlüssel bleibt in GitHub und steht nie in der App.
+
+## TV-Variante
+
+Am Fernseher „TV-Variante: mit Handy steuern“ wählen und den QR-Code mit dem Handy scannen. Die TV-Fernbedienung funktioniert parallel. Die Knopfdrücke laufen über die öffentlichen MQTT-Vermittler broker.emqx.io oder broker.hivemq.com.
