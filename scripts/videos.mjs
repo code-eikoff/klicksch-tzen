@@ -2,7 +2,7 @@
 // Aufruf: YOUTUBE_API_KEY=... node scripts/videos.mjs <Ausgabedatei>
 import { writeFile } from "node:fs/promises";
 
-const KEY = process.env.YOUTUBE_API_KEY;
+const KEY = process.env.YOUTUBE_API_KEY?.trim();
 const OUT = process.argv[2] || "videos.json";
 const REGION = "DE";
 const SEARCHES = 30; // Google erlaubt standardmäßig 100 Suchen am Tag
@@ -47,6 +47,14 @@ function usable(v) {
 
 if (!KEY) { console.error("::error::Das Secret YOUTUBE_API_KEY fehlt (Settings → Secrets and variables → Actions)."); process.exit(1); }
 
+function hint(m) {
+  if (/has not been used|disabled|are blocked/i.test(m)) return `Die „YouTube Data API v3“ ist nicht aktiviert oder für diesen Schlüssel nicht erlaubt. (${m})`;
+  if (/not valid|invalid/i.test(m)) return `YouTube erkennt den Schlüssel nicht. Secret YOUTUBE_API_KEY neu eintragen, ohne Leerzeichen. (${m})`;
+  if (/referer|referrer|IP address/i.test(m)) return `Der Schlüssel ist auf Webseiten oder IP-Adressen beschränkt. In der Google Cloud Console bei „Anwendungseinschränkungen“ auf „Keine“ stellen. (${m})`;
+  if (/quota/i.test(m)) return `Das Tageskontingent ist aufgebraucht. Morgen nochmal starten. (${m})`;
+  return m;
+}
+
 const jobs = Array.from({ length: SEARCHES }, (_, i) => () => search(i));
 for (const regionCode of ["DE", "US", "GB"]) jobs.push(() => api("videos", { part: PART, chart: "mostPopular", maxResults: 50, regionCode }));
 
@@ -58,7 +66,7 @@ for (const job of jobs) {
 }
 if (found.size < 20) {
   // Abbruch: die bisherige Version der Seite bleibt online
-  console.error(`::error::Zu wenige Videos gefunden. ${lastError?.message ?? ""}`);
+  console.error(`::error::${hint(lastError?.message ?? "Zu wenige Videos gefunden.")}`);
   process.exit(1);
 }
 const count = {};
