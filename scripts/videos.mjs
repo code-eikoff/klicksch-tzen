@@ -55,8 +55,16 @@ function hint(m) {
   return m;
 }
 
-const jobs = Array.from({ length: SEARCHES }, (_, i) => () => search(i));
+// Bisherige Liste von der Seite holen und ihre Aufrufzahlen auffrischen (kostet kaum Kontingent)
+const SITE = "https://code-eikoff.github.io/klicksch-tzen/videos.json";
+const old = await fetch(SITE).then(r => r.ok ? r.json() : null).then(j => (j?.v || []).map(v => v.id)).catch(() => []);
+// Bei reinen Code-Änderungen keine Suchen verbrauchen, wenn schon genug Videos da sind
+const searches = process.env.GITHUB_EVENT_NAME === "push" && old.length >= 300 ? 0 : SEARCHES;
+
+const jobs = Array.from({ length: searches }, (_, i) => () => search(i));
 for (const regionCode of ["DE", "US", "GB"]) jobs.push(() => api("videos", { part: PART, chart: "mostPopular", maxResults: 50, regionCode }));
+
+for (let i = 0; i < old.length; i += 50) jobs.push(() => api("videos", { part: PART, id: old.slice(i, i + 50).join(","), maxResults: 50 }));
 
 const found = new Map();
 let lastError;
