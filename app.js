@@ -1,7 +1,7 @@
 (function(){
 "use strict";
 // Adresse von suche.php auf dem eigenen Webspace. Leer = eigene Themen nur aus der vorhandenen Liste.
-var SEARCH_URL=window.KS_SEARCH||"";
+var SEARCH_URL=window.KS_SEARCH||"https://aufecht.de/klick/suche.php";
 // Themen: Nummern sind YouTubes Kategorien
 var TOPICS=[["","Random"],["10","Musik"],["17","Sport"],["20","Gaming"],["15","Tiere"],["23","Comedy"],["1","Film & Animation"],["2","Autos"],["28","Technik & Wissen"],["26","Tipps & Style"],["19","Reisen"],["22","Leute & Alltag"]];
 var JOKES=["Die Antwort ist 42. Die Frage lädt noch.","Habt ihr es schon mit Aus- und Wiedereinschalten versucht?","Man spaziert nicht einfach so in ein YouTube-Archiv.","Video wird aus der Cloud gepustet. Wie früher beim Spielmodul.",
