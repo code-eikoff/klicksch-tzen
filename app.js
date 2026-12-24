@@ -25,7 +25,7 @@ function load(){
  }).then(function(j){
   demo=!(j&&j.v&&j.v.length);
   all=demo?DEMO.map(function(d){return{id:d[0],t:d[1],n:d[2],c:"",y:""}}):j.v;
-  $("stand").textContent=demo?"Probelauf mit 8 bekannten Videos und nur ungefähren Zahlen.":full(all.length)+" Videos bereit. Aufrufe vom "+new Date(j.at).toLocaleDateString("de-DE")+".";
+  $("stand").textContent=demo?"Probelauf: Die Videoliste von GitHub fehlt noch. Bis dahin laufen nur 8 bekannte Videos mit ungefähren Zahlen.":full(all.length)+" Videos bereit. Aufrufe vom "+new Date(j.at).toLocaleDateString("de-DE")+".";
  });
 }
 function ensure(){
